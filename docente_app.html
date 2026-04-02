@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Docente - Control de Asistencia</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--azul:#0f2444;--azul2:#1a3a6b;--azul-c:#e8eef8;--verde:#1a7a4a;--verde-c:#e6f7ee;--amarillo:#b06b00;--amarillo-c:#fff8e6;--rojo:#b71c1c;--rojo-c:#fdecea;--gris:#f0f3f8;--borde:#dde3f0;--texto:#1a1a2e;--muted:#6b7a99}
+body{font-family:Arial,sans-serif;background:var(--gris);color:var(--texto);min-height:100vh;max-width:480px;margin:0 auto}
+.nav-bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;border-top:1px solid var(--borde);display:flex;z-index:100}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px 10px;border:none;background:none;font-size:10px;color:var(--muted);cursor:pointer;gap:3px}
+.nav-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-btn.active{color:var(--azul);font-weight:700}
+.page{display:none;padding:1rem 1rem 80px;min-height:100vh}
+.page.active{display:block}
+.top-bar{background:var(--azul);color:#fff;padding:.85rem 1rem;display:flex;align-items:center;gap:.75rem;position:sticky;top:0;z-index:50}
+.top-bar h1{font-size:15px;font-weight:700}
+.top-bar p{font-size:11px;opacity:.7;margin-top:1px}
+.logo-sm{width:36px;height:36px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:var(--azul);flex-shrink:0}
+.back-btn{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:0 8px 0 0;line-height:1}
+.card{background:#fff;border-radius:12px;border:1px solid var(--borde);margin-bottom:.85rem;overflow:hidden}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:.85rem}
+.stat-box{background:#fff;border-radius:10px;border:1px solid var(--borde);padding:.7rem .5rem;text-align:center}
+.stat-box .num{font-size:22px;font-weight:700}
+.stat-box .lbl{font-size:10px;color:var(--muted);margin-top:2px}
+.grupo-item{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1rem;border-bottom:1px solid var(--borde);cursor:pointer}
+.grupo-item:last-child{border-bottom:none}
+.grupo-badge{display:inline-block;background:var(--azul-c);color:var(--azul2);font-size:13px;font-weight:700;padding:4px 12px;border-radius:20px}
+.grupo-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.alumno-row{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1rem;border-bottom:1px solid var(--borde)}
+.alumno-row:last-child{border-bottom:none}
+.alumno-nombre{font-size:13px;font-weight:700}
+.alumno-ctrl{font-size:10px;color:var(--muted);font-family:monospace;margin-top:1px}
+.asis-btns{display:flex;gap:6px;flex-shrink:0}
+.asis-btn{width:36px;height:36px;border-radius:8px;border:1.5px solid var(--borde);background:none;font-size:11px;font-weight:700;cursor:pointer;color:var(--muted)}
+.asis-btn.P{background:var(--verde-c);border-color:var(--verde);color:var(--verde)}
+.asis-btn.R{background:var(--amarillo-c);border-color:var(--amarillo);color:var(--amarillo)}
+.asis-btn.F{background:var(--rojo-c);border-color:var(--rojo);color:var(--rojo)}
+.cam-wrap{position:relative;width:100%;aspect-ratio:1;background:#000;border-radius:12px;overflow:hidden;margin-bottom:.75rem}
+#video-d{width:100%;height:100%;object-fit:cover}
+.cam-frame-d{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.cam-frame-d span{width:60%;height:60%;border:2.5px solid rgba(255,255,255,.9);border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.5)}
+#canvas-d{display:none}
+#estado-d{text-align:center;font-size:12px;color:var(--muted);margin-bottom:.6rem;min-height:16px}
+#estado-d.ok{color:var(--verde);font-weight:700}
+#estado-d.err{color:var(--rojo)}
+.res-scan{border-radius:10px;padding:.9rem 1rem;margin-bottom:.75rem;border:1.5px solid;display:none}
+.res-scan.exito{background:var(--verde-c);border-color:var(--verde)}
+.res-scan.error{background:var(--rojo-c);border-color:var(--rojo)}
+.res-scan .rn{font-size:16px;font-weight:700;margin-bottom:6px}
+.res-mini{display:flex;gap:8px;flex-wrap:wrap}
+.res-chip{background:#fff;border-radius:6px;padding:3px 8px;font-size:11px;color:var(--muted)}
+.btn{width:100%;padding:11px;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:.5rem}
+.btn-primary{background:var(--azul);color:#fff}
+.btn-danger{background:var(--rojo);color:#fff}
+.btn-outline{background:#fff;border:1.5px solid var(--borde);color:var(--texto)}
+.btn-green{background:var(--verde);color:#fff}
+.hist-item{padding:.75rem 1rem;border-bottom:1px solid var(--borde);display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.hist-item:last-child{border-bottom:none}
+.hist-fecha{font-size:13px;font-weight:700}
+.hist-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.hist-chips{display:flex;gap:5px}
+.chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px}
+.chip-p{background:var(--verde-c);color:var(--verde)}
+.chip-r{background:var(--amarillo-c);color:var(--amarillo)}
+.chip-f{background:var(--rojo-c);color:var(--rojo)}
+.est-row{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;border-bottom:1px solid var(--borde)}
+.est-row:last-child{border-bottom:none}
+.pct-bar{width:80px;height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;flex-shrink:0}
+.pct-fill{height:100%;border-radius:4px;background:var(--verde)}
+.pct-fill.warn{background:var(--amarillo)}
+.pct-fill.danger{background:var(--rojo)}
+.pct-num{font-size:12px;font-weight:700;width:34px;text-align:right;flex-shrink:0}
+.form-group{margin-bottom:.85rem}
+.form-group label{display:block;font-size:12px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
+.form-group input,.form-group select{width:100%;padding:10px 12px;border:1.5px solid var(--borde);border-radius:8px;font-size:14px;outline:none}
+.form-group input:focus,.form-group select:focus{border-color:var(--azul)}
+.badge-p{background:var(--verde-c);color:var(--verde);font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px}
+.badge-r{background:var(--amarillo-c);color:var(--amarillo);font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px}
+.badge-f{background:var(--rojo-c);color:var(--rojo);font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px}
+.badge-n{background:var(--gris);color:var(--muted);font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px}
+.empty{text-align:center;padding:2rem;color:var(--muted);font-size:13px}
+.seccion-titulo{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:.5rem 0 .4rem}
+.tab-btn{flex:1;padding:8px;border:1.5px solid var(--borde);border-radius:8px;background:none;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
+.tab-btn.active{background:var(--azul);color:#fff;border-color:var(--azul)}
+.toast{position:fixed;bottom:72px;left:50%;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;font-weight:700;opacity:0;transition:all .3s;z-index:200;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<div class="page active" id="pg-inicio">
+  <div class="top-bar"><div class="logo-sm">TESV</div><div><h1>Control de asistencia</h1><p>Selecciona un grupo</p></div></div>
+  <div style="padding:1rem 1rem 0"><div class="stats-row" id="stats-globales"></div><div class="seccion-titulo">Grupos</div></div>
+  <div class="card" style="margin:0 1rem .85rem" id="lista-grupos"></div>
+</div>
+
+<div class="page" id="pg-grupo">
+  <div class="top-bar"><button class="back-btn" onclick="irA('inicio')">&#8249;</button><div><h1 id="grupo-titulo">Grupo</h1><p id="grupo-fecha"></p></div></div>
+  <div style="padding:.75rem 1rem 0"><div style="display:flex;gap:6px;margin-bottom:.85rem">
+    <button class="tab-btn active" id="tab-qr-d"  onclick="switchGrupoTab('qr')">Escanear QR</button>
+    <button class="tab-btn"        id="tab-list-d" onclick="switchGrupoTab('lista')">Lista manual</button>
+  </div></div>
+  <div id="sub-qr" style="padding:0 1rem">
+    <div class="cam-wrap"><video id="video-d" autoplay playsinline muted></video><div class="cam-frame-d"><span></span></div><canvas id="canvas-d"></canvas></div>
+    <div id="estado-d">Presiona "Iniciar camara" para comenzar</div>
+    <button class="btn btn-primary" id="btn-cam-d" onclick="toggleCamaraD()">Iniciar camara</button>
+    <div class="res-scan" id="res-scan">
+      <div class="rn" id="rs-nombre"></div>
+      <div class="res-mini"><div class="res-chip"><b id="rs-grupo"></b></div><div class="res-chip" id="rs-estado-chip"></div><div class="res-chip"><b id="rs-hora"></b></div></div>
+    </div>
+  </div>
+  <div id="sub-lista" style="display:none">
+    <div style="padding:0 1rem .5rem;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:12px;color:var(--muted)" id="resumen-grupo"></span>
+      <div style="display:flex;gap:6px">
+        <button onclick="marcarTodos('P')" style="font-size:11px;font-weight:700;padding:5px 10px;border-radius:7px;border:1.5px solid var(--verde);background:var(--verde-c);color:var(--verde);cursor:pointer">Todos P</button>
+        <button onclick="marcarTodos('F')" style="font-size:11px;font-weight:700;padding:5px 10px;border-radius:7px;border:1.5px solid var(--rojo);background:var(--rojo-c);color:var(--rojo);cursor:pointer">Todos F</button>
+      </div>
+    </div>
+    <div class="card" style="margin:0 1rem" id="lista-alumnos"></div>
+  </div>
+  <div style="padding:.75rem 1rem">
+    <button class="btn btn-green"   onclick="guardarAsistencia()">Guardar asistencia del dia</button>
+    <button class="btn btn-outline" onclick="exportarExcel()">Exportar a Excel</button>
+  </div>
+</div>
+
+<div class="page" id="pg-historial">
+  <div class="top-bar"><div class="logo-sm">TESV</div><div><h1>Historial</h1><p>Registros por fecha y grupo</p></div></div>
+  <div style="padding:1rem">
+    <div class="form-group"><label>Filtrar por grupo</label><select id="filtro-grupo-hist" onchange="renderHistorial()"><option value="">Todos los grupos</option></select></div>
+    <div id="hist-lista"><div class="empty">Sin registros guardados aun.</div></div>
+  </div>
+</div>
+
+<div class="page" id="pg-hist-detalle">
+  <div class="top-bar"><button class="back-btn" onclick="irA('historial')">&#8249;</button><div><h1 id="hist-det-titulo">Detalle</h1><p id="hist-det-sub"></p></div></div>
+  <div style="padding:1rem">
+    <div class="stats-row" id="hist-det-stats"></div>
+    <div class="card" id="hist-det-lista"></div>
+    <button class="btn btn-outline" onclick="exportarExcelHistorial()">Exportar a Excel</button>
+  </div>
+</div>
+
+<div class="page" id="pg-estadisticas">
+  <div class="top-bar"><div class="logo-sm">TESV</div><div><h1>Estadisticas</h1><p>Asistencia acumulada</p></div></div>
+  <div style="padding:1rem">
+    <div class="form-group"><label>Grupo</label><select id="filtro-grupo-est" onchange="renderEstadisticas()"><option value="">Todos</option></select></div>
+    <div id="est-contenido"><div class="empty">Sin datos aun.</div></div>
+  </div>
+</div>
+
+<div class="page" id="pg-estudiantes">
+  <div class="top-bar"><div class="logo-sm">TESV</div><div><h1>Estudiantes</h1><p>Agregar o editar</p></div></div>
+  <div style="padding:1rem">
+    <button class="btn btn-primary" onclick="abrirFormAlumno(null)" style="margin-bottom:.85rem">+ Agregar estudiante</button>
+    <div class="form-group"><input type="text" id="buscar-alumno" placeholder="Buscar por nombre o no. control..." oninput="renderEstudiantes()"/></div>
+    <div class="card" id="lista-est-admin"></div>
+  </div>
+</div>
+
+<div class="page" id="pg-form-alumno">
+  <div class="top-bar"><button class="back-btn" onclick="irA('estudiantes')">&#8249;</button><div><h1 id="form-titulo">Nuevo estudiante</h1></div></div>
+  <div style="padding:1rem">
+    <div class="form-group"><label>Nombre(s)</label><input type="text" id="f-nombre" placeholder="Nombre(s)"/></div>
+    <div class="form-group"><label>Apellido paterno</label><input type="text" id="f-ap" placeholder="Apellido paterno"/></div>
+    <div class="form-group"><label>Apellido materno</label><input type="text" id="f-am" placeholder="Apellido materno"/></div>
+    <div class="form-group"><label>Numero de control</label><input type="text" id="f-ctrl" placeholder="Ej. 25415082650001" inputmode="numeric"/></div>
+    <div class="form-group"><label>Grupo</label><select id="f-grupo"></select></div>
+    <input type="hidden" id="f-id"/>
+    <button class="btn btn-primary" onclick="guardarAlumno()">Guardar</button>
+    <button class="btn btn-danger" id="btn-eliminar" onclick="eliminarAlumno()" style="display:none;margin-top:.5rem">Eliminar estudiante</button>
+  </div>
+</div>
+
+<nav class="nav-bottom">
+  <button class="nav-btn active" id="nav-inicio" onclick="irA('inicio')">
+    <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H5a1 1 0 01-1-1z"/><polyline points="9 21 9 12 15 12 15 21"/></svg>Inicio
+  </button>
+  <button class="nav-btn" id="nav-historial" onclick="irA('historial')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Historial
+  </button>
+  <button class="nav-btn" id="nav-estadisticas" onclick="irA('estadisticas')">
+    <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Estadisticas
+  </button>
+  <button class="nav-btn" id="nav-estudiantes" onclick="irA('estudiantes')">
+    <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Estudiantes
+  </button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script id="db-data" type="application/json">
+{"e": {"25415082650057": {"nombre": "Adamari Miralrio Ruiz", "noControl": "25415082650057", "grupo": "101"}, "25415082650080": {"nombre": "Alan Jesus Sanchez Rebollar", "noControl": "25415082650080", "grupo": "101"}, "25415082650074": {"nombre": "Angelica Yareli Rodriguez Velazquez", "noControl": "25415082650074", "grupo": "101"}, "25415082650018": {"nombre": "Aremi Estanislao Nazario", "noControl": "25415082650018", "grupo": "101"}, "25415082650070": {"nombre": "Ariana Reyes Gonzalez", "noControl": "25415082650070", "grupo": "101"}, "25415082650025": {"nombre": "Axel Gael Frutis Aguilar", "noControl": "25415082650025", "grupo": "101"}, "25415082650081": {"nombre": "Azucena Sotelo Sotelo", "noControl": "25415082650081", "grupo": "101"}, "25415082650054": {"nombre": "Britani Yoneli Medina Casimiro", "noControl": "25415082650054", "grupo": "101"}, "25415082650088": {"nombre": "Daniel Crispin Escobar", "noControl": "25415082650088", "grupo": "101"}, "25415082650042": {"nombre": "Darisa Dolores Gutierrez Frutis", "noControl": "25415082650042", "grupo": "101"}, "25415082650026": {"nombre": "Diego Frutis Gomora", "noControl": "25415082650026", "grupo": "101"}, "25415082650021": {"nombre": "Eber Esquivel Gomez", "noControl": "25415082650021", "grupo": "101"}, "25415082650006": {"nombre": "Emiliano Antonio Galvan", "noControl": "25415082650006", "grupo": "101"}, "25415082650056": {"nombre": "Gabriela Miralrio Mondragon", "noControl": "25415082650056", "grupo": "101"}, "25415082650095": {"nombre": "Graciela Rebollar Aguilar", "noControl": "25415082650095", "grupo": "101"}, "25415082650065": {"nombre": "Janeth Ponce Jaimes", "noControl": "25415082650065", "grupo": "101"}, "25415082650101": {"nombre": "Javier Estrada Hern\u00e1ndez", "noControl": "25415082650101", "grupo": "101"}, "25415082650092": {"nombre": "Jennifer Macias Zu\u00f1iga", "noControl": "25415082650092", "grupo": "101"}, "25415082650064": {"nombre": "Jose Perales Escobar", "noControl": "25415082650064", "grupo": "101"}, "25415082650091": {"nombre": "Jos\u00e9 Antonio Macias Zu\u00f1iga", "noControl": "25415082650091", "grupo": "101"}, "25415082650073": {"nombre": "Jose Maria Rodriguez Pe\u00f1aloza", "noControl": "25415082650073", "grupo": "101"}, "25415082650048": {"nombre": "Juan Diego Lopez Lopez", "noControl": "25415082650048", "grupo": "101"}, "25415082650039": {"nombre": "Lizeth Guadalupe Guadarrama Valentin", "noControl": "25415082650039", "grupo": "101"}, "25415082650062": {"nombre": "Luis Angel Pe\u00f1aloza Reyes", "noControl": "25415082650062", "grupo": "101"}, "25415082650107": {"nombre": "Marco Emiliano De Nova Espinosa", "noControl": "25415082650107", "grupo": "101"}, "25415082650010": {"nombre": "Maximiliano Colin Telles", "noControl": "25415082650010", "grupo": "101"}, "25415082650031": {"nombre": "Mayrin Guadalupe Garcia Gutierrez", "noControl": "25415082650031", "grupo": "101"}, "25415082650032": {"nombre": "Nathalia Gardu\u00f1o Gutierrez", "noControl": "25415082650032", "grupo": "101"}, "25415082650104": {"nombre": "Oswaldo Gonzalez Lopez", "noControl": "25415082650104", "grupo": "101"}, "25415082650015": {"nombre": "Renata Delgado Guadarrama", "noControl": "25415082650015", "grupo": "101"}, "25415082650111": {"nombre": "Tanya Jatziel Hernandez Rodriguez", "noControl": "25415082650111", "grupo": "101"}, "25415082650022": {"nombre": "Valeria Flores Diaz", "noControl": "25415082650022", "grupo": "101"}, "25415082650045": {"nombre": "Yael Lopez Espinoza", "noControl": "25415082650045", "grupo": "101"}, "25415082650005": {"nombre": "Yulisa Almazan Gonzalez", "noControl": "25415082650005", "grupo": "101"}, "25415082650051": {"nombre": "Yulyana Maldonado Velazquez", "noControl": "25415082650051", "grupo": "101"}, "25415082650079": {"nombre": "Adrian Sanchez Osnaya", "noControl": "25415082650079", "grupo": "102"}, "25415082650068": {"nombre": "Alfonso Reyes Estrada", "noControl": "25415082650068", "grupo": "102"}, "25415082650020": {"nombre": "Alma Corina Estrada Estrada", "noControl": "25415082650020", "grupo": "102"}, "25415082650093": {"nombre": "Alondra Perales Carmona", "noControl": "25415082650093", "grupo": "102"}, "25415082650036": {"nombre": "Angelica Sofia Guadarrama Amaro", "noControl": "25415082650036", "grupo": "102"}, "25415082650030": {"nombre": "Ariel Garcia Gomez", "noControl": "25415082650030", "grupo": "102"}, "25415082650019": {"nombre": "Axel Vladimir Estrada Flores", "noControl": "25415082650019", "grupo": "102"}, "25415082650008": {"nombre": "Domingo Carmona Luis", "noControl": "25415082650008", "grupo": "102"}, "25415082650098": {"nombre": "Emanuel Reyes Reyes", "noControl": "25415082650098", "grupo": "102"}, "25415082650011": {"nombre": "Emiliano Cruz Chavez", "noControl": "25415082650011", "grupo": "102"}, "25415082650106": {"nombre": "Fatima Yaretzy Mercado Alvarez", "noControl": "25415082650106", "grupo": "102"}, "25415082650053": {"nombre": "Fernando Maya Gomez", "noControl": "25415082650053", "grupo": "102"}, "25415082650078": {"nombre": "Gabriel Sanchez Garcia", "noControl": "25415082650078", "grupo": "102"}, "25415082650077": {"nombre": "Gabriel Azuay Salinas Marin", "noControl": "25415082650077", "grupo": "102"}, "25415082650099": {"nombre": "Hern\u00e1n Sabino Carbajal", "noControl": "25415082650099", "grupo": "102"}, "25415082650103": {"nombre": "I\u00f1aki Garcia Aparicio", "noControl": "25415082650103", "grupo": "102"}, "25415082650043": {"nombre": "Jacquelinne Jimenez Gonzalez", "noControl": "25415082650043", "grupo": "102"}, "25415082650100": {"nombre": "Juan Pablo S\u00e1nchez Tavira", "noControl": "25415082650100", "grupo": "102"}, "25415082650038": {"nombre": "Karen Guadarrama Ramos", "noControl": "25415082650038", "grupo": "102"}, "25415082650029": {"nombre": "Kimberly Calderon Rojas", "noControl": "25415082650029", "grupo": "102"}, "25415082650086": {"nombre": "Marcela Hern\u00e1ndez Reyes", "noControl": "25415082650086", "grupo": "102"}, "25415082650009": {"nombre": "Mareli Fernanda Casimiro Luis", "noControl": "25415082650009", "grupo": "102"}, "25415082650109": {"nombre": "Maria Esther Perez Ortiz", "noControl": "25415082650109", "grupo": "102"}, "25415082650034": {"nombre": "Maria Pamela Gonzalez Rebollar", "noControl": "25415082650034", "grupo": "102"}, "25415082650113": {"nombre": "Miguel Angel Vazquez Mart\u00ednez", "noControl": "25415082650113", "grupo": "102"}, "25415082650087": {"nombre": "Omar Beltr\u00e1n Solorzano", "noControl": "25415082650087", "grupo": "102"}, "25415082650059": {"nombre": "Pablo Morales Rebollar", "noControl": "25415082650059", "grupo": "102"}, "25415082650014": {"nombre": "Patricio Delgado Guadarrama", "noControl": "25415082650014", "grupo": "102"}, "25415082650024": {"nombre": "Regina Flores Escobar", "noControl": "25415082650024", "grupo": "102"}, "25415082650075": {"nombre": "Roberto Adrian Rosales Martinez", "noControl": "25415082650075", "grupo": "102"}, "25415082650016": {"nombre": "Rosa Maria Diaz Castillo", "noControl": "25415082650016", "grupo": "102"}, "25415082650023": {"nombre": "Rubi Abigail Flores Escobar", "noControl": "25415082650023", "grupo": "102"}, "25415082650044": {"nombre": "Sebastian Jaramillo Mercado", "noControl": "25415082650044", "grupo": "102"}, "25415082650013": {"nombre": "Vania Itzel Cruz Luna", "noControl": "25415082650013", "grupo": "102"}, "25415082650063": {"nombre": "Yamileth Pe\u00f1aloza Reyes", "noControl": "25415082650063", "grupo": "102"}, "25415082650027": {"nombre": "Yaretzi Frutis Toledo", "noControl": "25415082650027", "grupo": "102"}, "25415082650089": {"nombre": "Alejandro Estrada Castillo", "noControl": "25415082650089", "grupo": "103"}, "25415082650067": {"nombre": "Alexander Reyes Estanislao", "noControl": "25415082650067", "grupo": "103"}, "25415082650071": {"nombre": "Alexis Reza Ochoa", "noControl": "25415082650071", "grupo": "103"}, "25415082650105": {"nombre": "Alonso Velazquez Guadarrama", "noControl": "25415082650105", "grupo": "103"}, "25415082650061": {"nombre": "America Martinez Almazan", "noControl": "25415082650061", "grupo": "103"}, "25415082650046": {"nombre": "Andrea Lopez Estrada", "noControl": "25415082650046", "grupo": "103"}, "25415082650047": {"nombre": "Andres Lopez Estrada", "noControl": "25415082650047", "grupo": "103"}, "25415082650090": {"nombre": "Angelica Gonz\u00e1lez Aguilar", "noControl": "25415082650090", "grupo": "103"}, "25415082650096": {"nombre": "Axel Rebollo Garc\u00eda", "noControl": "25415082650096", "grupo": "103"}, "25415082650035": {"nombre": "Brayan Gonzalez Segura", "noControl": "25415082650035", "grupo": "103"}, "25415082650037": {"nombre": "Cesar Alexis Guadarrama Olivares", "noControl": "25415082650037", "grupo": "103"}, "25415082650102": {"nombre": "Evelin Gonzalez Estrada", "noControl": "25415082650102", "grupo": "103"}, "25415082650066": {"nombre": "Fatima Ramirez Lopez", "noControl": "25415082650066", "grupo": "103"}, "25415082650112": {"nombre": "Fernando Samuel Pereda Huerta", "noControl": "25415082650112", "grupo": "103"}, "25415082650085": {"nombre": "Francisco L\u00f3pez Merced", "noControl": "25415082650085", "grupo": "103"}, "25415082650033": {"nombre": "Gabriel Gonzalez Almazan", "noControl": "25415082650033", "grupo": "103"}, "25415082650050": {"nombre": "Itzamari Loza Osorio", "noControl": "25415082650050", "grupo": "103"}, "25415082650028": {"nombre": "Jaqueline Garcia Castillo", "noControl": "25415082650028", "grupo": "103"}, "25415082650076": {"nombre": "Jazmin Salazar Casas", "noControl": "25415082650076", "grupo": "103"}, "25415082650052": {"nombre": "Juan Carlos Jr Martinez", "noControl": "25415082650052", "grupo": "103"}, "25415082650049": {"nombre": "Juan Cristobal Lopez Pe\u00f1aloza", "noControl": "25415082650049", "grupo": "103"}, "25415082650002": {"nombre": "Karla Valentina Aleman Estrada", "noControl": "25415082650002", "grupo": "103"}, "25415082650097": {"nombre": "Karolina Reyna Guadarrama", "noControl": "25415082650097", "grupo": "103"}, "25415082650094": {"nombre": "Luis Angel P\u00e9rez L\u00f3pez", "noControl": "25415082650094", "grupo": "103"}, "25415082650055": {"nombre": "Maria Guadalupe Merced Escobar", "noControl": "25415082650055", "grupo": "103"}, "25415082650060": {"nombre": "Maria Guadalupe Osorio Osorio", "noControl": "25415082650060", "grupo": "103"}, "25415082650041": {"nombre": "Mayte Gutierrez Gonzalez", "noControl": "25415082650041", "grupo": "103"}, "25415082650072": {"nombre": "Miguel Angel Rodriguez Frutis", "noControl": "25415082650072", "grupo": "103"}, "25415082650083": {"nombre": "Natalia Villanueva Santana", "noControl": "25415082650083", "grupo": "103"}, "25415082650108": {"nombre": "Oliver Martinez Sotelo", "noControl": "25415082650108", "grupo": "103"}, "25415082650007": {"nombre": "Oscar Martin Bernal Plata", "noControl": "25415082650007", "grupo": "103"}, "25415082650012": {"nombre": "Perla Arleth Cruz Frutis", "noControl": "25415082650012", "grupo": "103"}, "25415082650084": {"nombre": "Regina Zepeda Estrada", "noControl": "25415082650084", "grupo": "103"}, "25415082650069": {"nombre": "Sebastian Reyes Frutis", "noControl": "25415082650069", "grupo": "103"}, "25415082650003": {"nombre": "Vicente Santiago Aleman Vera", "noControl": "25415082650003", "grupo": "103"}, "25415082650040": {"nombre": "Yuri Anet Gutierrez Cipriano", "noControl": "25415082650040", "grupo": "103"}, "24415082650054": {"nombre": "Adal Benjamin Gonzalez Osorio", "noControl": "24415082650054", "grupo": "301"}, "24415082650042": {"nombre": "Aldo Frutis Zepeda", "noControl": "24415082650042", "grupo": "301"}, "24415082650030": {"nombre": "Alexis Cruz Gomez", "noControl": "24415082650030", "grupo": "301"}, "24415082650080": {"nombre": "Angel Tadeo Nieblas Armenta", "noControl": "24415082650080", "grupo": "301"}, "24415082650093": {"nombre": "Bryan Cruz Rebollo Rebollar", "noControl": "24415082650093", "grupo": "301"}, "24415082650115": {"nombre": "Bryan Omar Vera Osorio", "noControl": "24415082650115", "grupo": "301"}, "24415082650068": {"nombre": "Claudia Regina Lino Tola", "noControl": "24415082650068", "grupo": "301"}, "24415082650058": {"nombre": "Eduardo Gutierrez Carmona", "noControl": "24415082650058", "grupo": "301"}, "24415082650075": {"nombre": "Hector Alexander Medina Miralrio", "noControl": "24415082650075", "grupo": "301"}, "24415082650018": {"nombre": "Isaias Carmona Santiago", "noControl": "24415082650018", "grupo": "301"}, "24415082650013": {"nombre": "Jesus Miguel Camacho Lopez", "noControl": "24415082650013", "grupo": "301"}, "24415082650079": {"nombre": "Jimena Nazario Gonzalez", "noControl": "24415082650079", "grupo": "301"}, "24415082650052": {"nombre": "Jorge Ramon Gonzalez Liera", "noControl": "24415082650052", "grupo": "301"}, "24415082650028": {"nombre": "Josselyn Harumi Chavez Machado", "noControl": "24415082650028", "grupo": "301"}, "24415082650098": {"nombre": "Karol Maria Rodriguez Esquivel", "noControl": "24415082650098", "grupo": "301"}, "24415082650063": {"nombre": "Kevin Hern\u00e1ndez Gonz\u00e1lez", "noControl": "24415082650063", "grupo": "301"}, "24415082650019": {"nombre": "Luz Maria Carmona Herrera", "noControl": "24415082650019", "grupo": "301"}, "24415082650022": {"nombre": "Melanie Castillo Sanchez", "noControl": "24415082650022", "grupo": "301"}, "24415082650082": {"nombre": "Nayeli Pe\u00f1a Diaz", "noControl": "24415082650082", "grupo": "301"}, "24415082650071": {"nombre": "Noemi Jimena Lopez Lopez", "noControl": "24415082650071", "grupo": "301"}, "24415082650083": {"nombre": "Perla Ahime Pe\u00f1aloza Flores", "noControl": "24415082650083", "grupo": "301"}, "24415082650105": {"nombre": "Rubianey Sanchez Gama", "noControl": "24415082650105", "grupo": "301"}, "24415082650002": {"nombre": "Wendy Albarran Sabino", "noControl": "24415082650002", "grupo": "301"}, "24415082650011": {"nombre": "Ximena Bonilla Sanchez", "noControl": "24415082650011", "grupo": "301"}, "24415082650084": {"nombre": "Adan Pe\u00f1a Jimenez", "noControl": "24415082650084", "grupo": "302"}, "24415082650066": {"nombre": "Alan Rafael Jaramillo Reyes", "noControl": "24415082650066", "grupo": "302"}, "24415082650090": {"nombre": "Alina Ramirez Arias", "noControl": "24415082650090", "grupo": "302"}, "24415082650076": {"nombre": "Brandon Axel Mendoza Jimenez", "noControl": "24415082650076", "grupo": "302"}, "24415082650101": {"nombre": "Brisa Danae Salazar Hernandez", "noControl": "24415082650101", "grupo": "302"}, "24415082650007": {"nombre": "Daniela Ayala Casiano", "noControl": "24415082650007", "grupo": "302"}, "24415082650051": {"nombre": "Daysy Regina Gonzalez Hernandez", "noControl": "24415082650051", "grupo": "302"}, "24415082650029": {"nombre": "Dylan Adrian Corangues Osorio", "noControl": "24415082650029", "grupo": "302"}, "24415082650047": {"nombre": "Gael Gonzalez Almazan", "noControl": "24415082650047", "grupo": "302"}, "24415082650056": {"nombre": "Guillermo Guadarrama Miranda", "noControl": "24415082650056", "grupo": "302"}, "24415082650037": {"nombre": "Ivan Estrada Bahena", "noControl": "24415082650037", "grupo": "302"}, "24415082650033": {"nombre": "Jaquelin Escobar Colin", "noControl": "24415082650033", "grupo": "302"}, "24415082650012": {"nombre": "Javier Calderon Pe\u00f1aloza", "noControl": "24415082650012", "grupo": "302"}, "24415082650055": {"nombre": "Joselin Gonzalez Pe\u00f1aloza", "noControl": "24415082650055", "grupo": "302"}, "24415082650040": {"nombre": "Kevin Jose Frutis Estrada", "noControl": "24415082650040", "grupo": "302"}, "24415082650036": {"nombre": "Kevin Pablo Estanislao Bernal", "noControl": "24415082650036", "grupo": "302"}, "24415082650065": {"nombre": "Maria De Jesus Jaramillo Guadarrama", "noControl": "24415082650065", "grupo": "302"}, "24415082650108": {"nombre": "Maria Ines Toledo Guadarrama", "noControl": "24415082650108", "grupo": "302"}, "24415082650049": {"nombre": "Mariana Gonzalez Espinosa", "noControl": "24415082650049", "grupo": "302"}, "24415082650023": {"nombre": "Pamela Castillo Sanchez", "noControl": "24415082650023", "grupo": "302"}, "24415082650091": {"nombre": "Ulises Ramirez Castillo", "noControl": "24415082650091", "grupo": "302"}, "24415082650113": {"nombre": "Vanessa Lizeth Velazquez Guerras", "noControl": "24415082650113", "grupo": "302"}, "24415082650021": {"nombre": "Violeta Casimiro Carmona", "noControl": "24415082650021", "grupo": "302"}, "24415082650072": {"nombre": "Zaira Lopez Vargas", "noControl": "24415082650072", "grupo": "302"}, "24415082650074": {"nombre": "Alan Martinez Sanchez", "noControl": "24415082650074", "grupo": "303"}, "24415082650097": {"nombre": "Alexander Reza Ochoa", "noControl": "24415082650097", "grupo": "303"}, "24415082650045": {"nombre": "Alexander Noe Garcia Gomez", "noControl": "24415082650045", "grupo": "303"}, "24415082650043": {"nombre": "Ana Victoria Frutis Caballero", "noControl": "24415082650043", "grupo": "303"}, "24415082650089": {"nombre": "Angel Ponce Lopez", "noControl": "24415082650089", "grupo": "303"}, "24415082650025": {"nombre": "Brayan Castillo Victor", "noControl": "24415082650025", "grupo": "303"}, "24415082650048": {"nombre": "Citlalli Gonzalez Casiano", "noControl": "24415082650048", "grupo": "303"}, "24415082650064": {"nombre": "Diana Hernandez Jimenez", "noControl": "24415082650064", "grupo": "303"}, "24415082650057": {"nombre": "Emiliano Guadarrama Lozano", "noControl": "24415082650057", "grupo": "303"}, "24415082650078": {"nombre": "Fatima Yamile Mu\u00f1oz Vera", "noControl": "24415082650078", "grupo": "303"}, "24415082650024": {"nombre": "Ivan Castillo Loza", "noControl": "24415082650024", "grupo": "303"}, "24415082650005": {"nombre": "Jose Alexander Avila Caballero", "noControl": "24415082650005", "grupo": "303"}, "24415082650070": {"nombre": "Linda Paulina Lopez Osorio", "noControl": "24415082650070", "grupo": "303"}, "24415082650006": {"nombre": "Lizbeth Avila Gonzalez", "noControl": "24415082650006", "grupo": "303"}, "24415082650020": {"nombre": "Lucero Casimiro Perales", "noControl": "24415082650020", "grupo": "303"}, "24415082650059": {"nombre": "Maria De Jesus Gutierrez Guadarrama", "noControl": "24415082650059", "grupo": "303"}, "24415082650041": {"nombre": "Miguel Angel Frutis Gomora", "noControl": "24415082650041", "grupo": "303"}, "24415082650044": {"nombre": "Oliver Garcia Becerril", "noControl": "24415082650044", "grupo": "303"}, "24415082650073": {"nombre": "Ricardo Marin Mu\u00f1oz", "noControl": "24415082650073", "grupo": "303"}, "24415082650001": {"nombre": "Sarai Aguilar Osorio", "noControl": "24415082650001", "grupo": "303"}, "24415082650039": {"nombre": "Tadeo Ramses Filemon Guevara", "noControl": "24415082650039", "grupo": "303"}, "24415082650069": {"nombre": "Wendy Janeth Lopez Flores", "noControl": "24415082650069", "grupo": "303"}, "23415082650007": {"nombre": "Alan Arturo Casimiro Luis", "noControl": "23415082650007", "grupo": "501"}, "23415082650037": {"nombre": "Alan Elouan Miranda Cardoso", "noControl": "23415082650037", "grupo": "501"}, "23415082650040": {"nombre": "Alexander Pe\u00f1aloza Estrada", "noControl": "23415082650040", "grupo": "501"}, "23415082650021": {"nombre": "Anali Josefina Hernandez Jaramillo", "noControl": "23415082650021", "grupo": "501"}, "23415082650054": {"nombre": "Carlos Sanchez Osnaya", "noControl": "23415082650054", "grupo": "501"}, "23415082650039": {"nombre": "Cesar Jaen Mu\u00f1oz Gutierrez", "noControl": "23415082650039", "grupo": "501"}, "23415082650051": {"nombre": "Daniel Carbajal Garcia", "noControl": "23415082650051", "grupo": "501"}, "23415082650052": {"nombre": "Daniel Salinas Araujo", "noControl": "23415082650052", "grupo": "501"}, "23415082650011": {"nombre": "Diana Marina Estrada Lemus", "noControl": "23415082650011", "grupo": "501"}, "23415082650009": {"nombre": "Elizabeth Decena Molina", "noControl": "23415082650009", "grupo": "501"}, "23415082650003": {"nombre": "Gerardo Bernal Garcia", "noControl": "23415082650003", "grupo": "501"}, "23415082650031": {"nombre": "Haziel Antonio Lozada Torres", "noControl": "23415082650031", "grupo": "501"}, "23415082650030": {"nombre": "Hector Lopez Santana", "noControl": "23415082650030", "grupo": "501"}, "23415082650017": {"nombre": "Jose Guadalupe Gonzalez Lopez", "noControl": "23415082650017", "grupo": "501"}, "23415082650026": {"nombre": "Jose Maria Lopez Osorio", "noControl": "23415082650026", "grupo": "501"}, "23415082650004": {"nombre": "Kenia Sherlyn Carmona Hernandez", "noControl": "23415082650004", "grupo": "501"}, "23415082240118": {"nombre": "Leonardo Gutierrez Carmona", "noControl": "23415082240118", "grupo": "501"}, "23415082240029": {"nombre": "Maria Jose Frutis Velazco", "noControl": "23415082240029", "grupo": "501"}, "23415082650020": {"nombre": "Minerva Hernandez Estanislao", "noControl": "23415082650020", "grupo": "501"}, "23415082650058": {"nombre": "Nallybet Sotelo Martinez", "noControl": "23415082650058", "grupo": "501"}, "23415082650053": {"nombre": "Naomi Citlali Salinas Gutierrez", "noControl": "23415082650053", "grupo": "501"}, "23415082650010": {"nombre": "Nicolas Delgado Guadarrama", "noControl": "23415082650010", "grupo": "501"}, "23415082650062": {"nombre": "Priscila Anali Zepeda Estrada", "noControl": "23415082650062", "grupo": "501"}, "23415082650029": {"nombre": "Yoselin Lopez Reyes", "noControl": "23415082650029", "grupo": "501"}, "23415082650012": {"nombre": "Abril Janeth Estrada Sanchez", "noControl": "23415082650012", "grupo": "502"}, "23415082650057": {"nombre": "Alexa Sotelo Estrada", "noControl": "23415082650057", "grupo": "502"}, "23415082650044": {"nombre": "Ana Fernanda Rebollar Diaz", "noControl": "23415082650044", "grupo": "502"}, "23415082650015": {"nombre": "Aymmar Garcia Frutis", "noControl": "23415082650015", "grupo": "502"}, "23415082650047": {"nombre": "Citlalli Reyes Mejia", "noControl": "23415082650047", "grupo": "502"}, "23415082650033": {"nombre": "Delia Martinez Jimenez", "noControl": "23415082650033", "grupo": "502"}, "23415082650028": {"nombre": "Francisco Javier Lopez Ramirez", "noControl": "23415082650028", "grupo": "502"}, "23415082650036": {"nombre": "Geraldine Millan Salinas", "noControl": "23415082650036", "grupo": "502"}, "23415082650008": {"nombre": "Ian Rafael Cruz Luna", "noControl": "23415082650008", "grupo": "502"}, "23415082650055": {"nombre": "Ivan Sanchez Osnaya", "noControl": "23415082650055", "grupo": "502"}, "23415082650046": {"nombre": "Jose Angel Reyes Guadarrama", "noControl": "23415082650046", "grupo": "502"}, "23415082650059": {"nombre": "Kevin Alexis Velazquez Carmona", "noControl": "23415082650059", "grupo": "502"}, "23415082650061": {"nombre": "Kevin Demian Villanueva Urtado", "noControl": "23415082650061", "grupo": "502"}, "23415082650050": {"nombre": "Leandro Reyna Garcia", "noControl": "23415082650050", "grupo": "502"}, "23415082650060": {"nombre": "Leandro Vera Osnaya", "noControl": "23415082650060", "grupo": "502"}, "23415082650018": {"nombre": "Marco Antonio Guadarrama Olivares", "noControl": "23415082650018", "grupo": "502"}, "23415082650056": {"nombre": "Maria Marlen Sanchez Tavira", "noControl": "23415082650056", "grupo": "502"}, "23415082650034": {"nombre": "Mauricio Martinez Marin", "noControl": "23415082650034", "grupo": "502"}, "23415082240026": {"nombre": "Miguel Angel Espinoza Alvarado", "noControl": "23415082240026", "grupo": "502"}, "23415082650025": {"nombre": "Miguel Angel Lopez Espinosa", "noControl": "23415082650025", "grupo": "502"}, "23415082650048": {"nombre": "Oscar Reyes Rosas", "noControl": "23415082650048", "grupo": "502"}, "23415082650019": {"nombre": "Rocio Abril Gutierrez Diaz", "noControl": "23415082650019", "grupo": "502"}, "23415082650043": {"nombre": "Yazmin Rebollar Cacique", "noControl": "23415082650043", "grupo": "502"}, "23415082650005": {"nombre": "Yuridia Briseida Carmona Luis", "noControl": "23415082650005", "grupo": "502"}}, "g": ["101", "102", "103", "301", "302", "303", "501", "502"], "p": {"101": [{"nombre": "Adamari Miralrio Ruiz", "noControl": "25415082650057", "grupo": "101"}, {"nombre": "Alan Jesus Sanchez Rebollar", "noControl": "25415082650080", "grupo": "101"}, {"nombre": "Angelica Yareli Rodriguez Velazquez", "noControl": "25415082650074", "grupo": "101"}, {"nombre": "Aremi Estanislao Nazario", "noControl": "25415082650018", "grupo": "101"}, {"nombre": "Ariana Reyes Gonzalez", "noControl": "25415082650070", "grupo": "101"}, {"nombre": "Axel Gael Frutis Aguilar", "noControl": "25415082650025", "grupo": "101"}, {"nombre": "Azucena Sotelo Sotelo", "noControl": "25415082650081", "grupo": "101"}, {"nombre": "Britani Yoneli Medina Casimiro", "noControl": "25415082650054", "grupo": "101"}, {"nombre": "Daniel Crispin Escobar", "noControl": "25415082650088", "grupo": "101"}, {"nombre": "Darisa Dolores Gutierrez Frutis", "noControl": "25415082650042", "grupo": "101"}, {"nombre": "Diego Frutis Gomora", "noControl": "25415082650026", "grupo": "101"}, {"nombre": "Eber Esquivel Gomez", "noControl": "25415082650021", "grupo": "101"}, {"nombre": "Emiliano Antonio Galvan", "noControl": "25415082650006", "grupo": "101"}, {"nombre": "Gabriela Miralrio Mondragon", "noControl": "25415082650056", "grupo": "101"}, {"nombre": "Graciela Rebollar Aguilar", "noControl": "25415082650095", "grupo": "101"}, {"nombre": "Janeth Ponce Jaimes", "noControl": "25415082650065", "grupo": "101"}, {"nombre": "Javier Estrada Hern\u00e1ndez", "noControl": "25415082650101", "grupo": "101"}, {"nombre": "Jennifer Macias Zu\u00f1iga", "noControl": "25415082650092", "grupo": "101"}, {"nombre": "Jose Perales Escobar", "noControl": "25415082650064", "grupo": "101"}, {"nombre": "Jos\u00e9 Antonio Macias Zu\u00f1iga", "noControl": "25415082650091", "grupo": "101"}, {"nombre": "Jose Maria Rodriguez Pe\u00f1aloza", "noControl": "25415082650073", "grupo": "101"}, {"nombre": "Juan Diego Lopez Lopez", "noControl": "25415082650048", "grupo": "101"}, {"nombre": "Lizeth Guadalupe Guadarrama Valentin", "noControl": "25415082650039", "grupo": "101"}, {"nombre": "Luis Angel Pe\u00f1aloza Reyes", "noControl": "25415082650062", "grupo": "101"}, {"nombre": "Marco Emiliano De Nova Espinosa", "noControl": "25415082650107", "grupo": "101"}, {"nombre": "Maximiliano Colin Telles", "noControl": "25415082650010", "grupo": "101"}, {"nombre": "Mayrin Guadalupe Garcia Gutierrez", "noControl": "25415082650031", "grupo": "101"}, {"nombre": "Nathalia Gardu\u00f1o Gutierrez", "noControl": "25415082650032", "grupo": "101"}, {"nombre": "Oswaldo Gonzalez Lopez", "noControl": "25415082650104", "grupo": "101"}, {"nombre": "Renata Delgado Guadarrama", "noControl": "25415082650015", "grupo": "101"}, {"nombre": "Tanya Jatziel Hernandez Rodriguez", "noControl": "25415082650111", "grupo": "101"}, {"nombre": "Valeria Flores Diaz", "noControl": "25415082650022", "grupo": "101"}, {"nombre": "Yael Lopez Espinoza", "noControl": "25415082650045", "grupo": "101"}, {"nombre": "Yulisa Almazan Gonzalez", "noControl": "25415082650005", "grupo": "101"}, {"nombre": "Yulyana Maldonado Velazquez", "noControl": "25415082650051", "grupo": "101"}], "102": [{"nombre": "Adrian Sanchez Osnaya", "noControl": "25415082650079", "grupo": "102"}, {"nombre": "Alfonso Reyes Estrada", "noControl": "25415082650068", "grupo": "102"}, {"nombre": "Alma Corina Estrada Estrada", "noControl": "25415082650020", "grupo": "102"}, {"nombre": "Alondra Perales Carmona", "noControl": "25415082650093", "grupo": "102"}, {"nombre": "Angelica Sofia Guadarrama Amaro", "noControl": "25415082650036", "grupo": "102"}, {"nombre": "Ariel Garcia Gomez", "noControl": "25415082650030", "grupo": "102"}, {"nombre": "Axel Vladimir Estrada Flores", "noControl": "25415082650019", "grupo": "102"}, {"nombre": "Domingo Carmona Luis", "noControl": "25415082650008", "grupo": "102"}, {"nombre": "Emanuel Reyes Reyes", "noControl": "25415082650098", "grupo": "102"}, {"nombre": "Emiliano Cruz Chavez", "noControl": "25415082650011", "grupo": "102"}, {"nombre": "Fatima Yaretzy Mercado Alvarez", "noControl": "25415082650106", "grupo": "102"}, {"nombre": "Fernando Maya Gomez", "noControl": "25415082650053", "grupo": "102"}, {"nombre": "Gabriel Sanchez Garcia", "noControl": "25415082650078", "grupo": "102"}, {"nombre": "Gabriel Azuay Salinas Marin", "noControl": "25415082650077", "grupo": "102"}, {"nombre": "Hern\u00e1n Sabino Carbajal", "noControl": "25415082650099", "grupo": "102"}, {"nombre": "I\u00f1aki Garcia Aparicio", "noControl": "25415082650103", "grupo": "102"}, {"nombre": "Jacquelinne Jimenez Gonzalez", "noControl": "25415082650043", "grupo": "102"}, {"nombre": "Juan Pablo S\u00e1nchez Tavira", "noControl": "25415082650100", "grupo": "102"}, {"nombre": "Karen Guadarrama Ramos", "noControl": "25415082650038", "grupo": "102"}, {"nombre": "Kimberly Calderon Rojas", "noControl": "25415082650029", "grupo": "102"}, {"nombre": "Marcela Hern\u00e1ndez Reyes", "noControl": "25415082650086", "grupo": "102"}, {"nombre": "Mareli Fernanda Casimiro Luis", "noControl": "25415082650009", "grupo": "102"}, {"nombre": "Maria Esther Perez Ortiz", "noControl": "25415082650109", "grupo": "102"}, {"nombre": "Maria Pamela Gonzalez Rebollar", "noControl": "25415082650034", "grupo": "102"}, {"nombre": "Miguel Angel Vazquez Mart\u00ednez", "noControl": "25415082650113", "grupo": "102"}, {"nombre": "Omar Beltr\u00e1n Solorzano", "noControl": "25415082650087", "grupo": "102"}, {"nombre": "Pablo Morales Rebollar", "noControl": "25415082650059", "grupo": "102"}, {"nombre": "Patricio Delgado Guadarrama", "noControl": "25415082650014", "grupo": "102"}, {"nombre": "Regina Flores Escobar", "noControl": "25415082650024", "grupo": "102"}, {"nombre": "Roberto Adrian Rosales Martinez", "noControl": "25415082650075", "grupo": "102"}, {"nombre": "Rosa Maria Diaz Castillo", "noControl": "25415082650016", "grupo": "102"}, {"nombre": "Rubi Abigail Flores Escobar", "noControl": "25415082650023", "grupo": "102"}, {"nombre": "Sebastian Jaramillo Mercado", "noControl": "25415082650044", "grupo": "102"}, {"nombre": "Vania Itzel Cruz Luna", "noControl": "25415082650013", "grupo": "102"}, {"nombre": "Yamileth Pe\u00f1aloza Reyes", "noControl": "25415082650063", "grupo": "102"}, {"nombre": "Yaretzi Frutis Toledo", "noControl": "25415082650027", "grupo": "102"}], "103": [{"nombre": "Alejandro Estrada Castillo", "noControl": "25415082650089", "grupo": "103"}, {"nombre": "Alexander Reyes Estanislao", "noControl": "25415082650067", "grupo": "103"}, {"nombre": "Alexis Reza Ochoa", "noControl": "25415082650071", "grupo": "103"}, {"nombre": "Alonso Velazquez Guadarrama", "noControl": "25415082650105", "grupo": "103"}, {"nombre": "America Martinez Almazan", "noControl": "25415082650061", "grupo": "103"}, {"nombre": "Andrea Lopez Estrada", "noControl": "25415082650046", "grupo": "103"}, {"nombre": "Andres Lopez Estrada", "noControl": "25415082650047", "grupo": "103"}, {"nombre": "Angelica Gonz\u00e1lez Aguilar", "noControl": "25415082650090", "grupo": "103"}, {"nombre": "Axel Rebollo Garc\u00eda", "noControl": "25415082650096", "grupo": "103"}, {"nombre": "Brayan Gonzalez Segura", "noControl": "25415082650035", "grupo": "103"}, {"nombre": "Cesar Alexis Guadarrama Olivares", "noControl": "25415082650037", "grupo": "103"}, {"nombre": "Evelin Gonzalez Estrada", "noControl": "25415082650102", "grupo": "103"}, {"nombre": "Fatima Ramirez Lopez", "noControl": "25415082650066", "grupo": "103"}, {"nombre": "Fernando Samuel Pereda Huerta", "noControl": "25415082650112", "grupo": "103"}, {"nombre": "Francisco L\u00f3pez Merced", "noControl": "25415082650085", "grupo": "103"}, {"nombre": "Gabriel Gonzalez Almazan", "noControl": "25415082650033", "grupo": "103"}, {"nombre": "Itzamari Loza Osorio", "noControl": "25415082650050", "grupo": "103"}, {"nombre": "Jaqueline Garcia Castillo", "noControl": "25415082650028", "grupo": "103"}, {"nombre": "Jazmin Salazar Casas", "noControl": "25415082650076", "grupo": "103"}, {"nombre": "Juan Carlos Jr Martinez", "noControl": "25415082650052", "grupo": "103"}, {"nombre": "Juan Cristobal Lopez Pe\u00f1aloza", "noControl": "25415082650049", "grupo": "103"}, {"nombre": "Karla Valentina Aleman Estrada", "noControl": "25415082650002", "grupo": "103"}, {"nombre": "Karolina Reyna Guadarrama", "noControl": "25415082650097", "grupo": "103"}, {"nombre": "Luis Angel P\u00e9rez L\u00f3pez", "noControl": "25415082650094", "grupo": "103"}, {"nombre": "Maria Guadalupe Merced Escobar", "noControl": "25415082650055", "grupo": "103"}, {"nombre": "Maria Guadalupe Osorio Osorio", "noControl": "25415082650060", "grupo": "103"}, {"nombre": "Mayte Gutierrez Gonzalez", "noControl": "25415082650041", "grupo": "103"}, {"nombre": "Miguel Angel Rodriguez Frutis", "noControl": "25415082650072", "grupo": "103"}, {"nombre": "Natalia Villanueva Santana", "noControl": "25415082650083", "grupo": "103"}, {"nombre": "Oliver Martinez Sotelo", "noControl": "25415082650108", "grupo": "103"}, {"nombre": "Oscar Martin Bernal Plata", "noControl": "25415082650007", "grupo": "103"}, {"nombre": "Perla Arleth Cruz Frutis", "noControl": "25415082650012", "grupo": "103"}, {"nombre": "Regina Zepeda Estrada", "noControl": "25415082650084", "grupo": "103"}, {"nombre": "Sebastian Reyes Frutis", "noControl": "25415082650069", "grupo": "103"}, {"nombre": "Vicente Santiago Aleman Vera", "noControl": "25415082650003", "grupo": "103"}, {"nombre": "Yuri Anet Gutierrez Cipriano", "noControl": "25415082650040", "grupo": "103"}], "301": [{"nombre": "Adal Benjamin Gonzalez Osorio", "noControl": "24415082650054", "grupo": "301"}, {"nombre": "Aldo Frutis Zepeda", "noControl": "24415082650042", "grupo": "301"}, {"nombre": "Alexis Cruz Gomez", "noControl": "24415082650030", "grupo": "301"}, {"nombre": "Angel Tadeo Nieblas Armenta", "noControl": "24415082650080", "grupo": "301"}, {"nombre": "Bryan Cruz Rebollo Rebollar", "noControl": "24415082650093", "grupo": "301"}, {"nombre": "Bryan Omar Vera Osorio", "noControl": "24415082650115", "grupo": "301"}, {"nombre": "Claudia Regina Lino Tola", "noControl": "24415082650068", "grupo": "301"}, {"nombre": "Eduardo Gutierrez Carmona", "noControl": "24415082650058", "grupo": "301"}, {"nombre": "Hector Alexander Medina Miralrio", "noControl": "24415082650075", "grupo": "301"}, {"nombre": "Isaias Carmona Santiago", "noControl": "24415082650018", "grupo": "301"}, {"nombre": "Jesus Miguel Camacho Lopez", "noControl": "24415082650013", "grupo": "301"}, {"nombre": "Jimena Nazario Gonzalez", "noControl": "24415082650079", "grupo": "301"}, {"nombre": "Jorge Ramon Gonzalez Liera", "noControl": "24415082650052", "grupo": "301"}, {"nombre": "Josselyn Harumi Chavez Machado", "noControl": "24415082650028", "grupo": "301"}, {"nombre": "Karol Maria Rodriguez Esquivel", "noControl": "24415082650098", "grupo": "301"}, {"nombre": "Kevin Hern\u00e1ndez Gonz\u00e1lez", "noControl": "24415082650063", "grupo": "301"}, {"nombre": "Luz Maria Carmona Herrera", "noControl": "24415082650019", "grupo": "301"}, {"nombre": "Melanie Castillo Sanchez", "noControl": "24415082650022", "grupo": "301"}, {"nombre": "Nayeli Pe\u00f1a Diaz", "noControl": "24415082650082", "grupo": "301"}, {"nombre": "Noemi Jimena Lopez Lopez", "noControl": "24415082650071", "grupo": "301"}, {"nombre": "Perla Ahime Pe\u00f1aloza Flores", "noControl": "24415082650083", "grupo": "301"}, {"nombre": "Rubianey Sanchez Gama", "noControl": "24415082650105", "grupo": "301"}, {"nombre": "Wendy Albarran Sabino", "noControl": "24415082650002", "grupo": "301"}, {"nombre": "Ximena Bonilla Sanchez", "noControl": "24415082650011", "grupo": "301"}], "302": [{"nombre": "Adan Pe\u00f1a Jimenez", "noControl": "24415082650084", "grupo": "302"}, {"nombre": "Alan Rafael Jaramillo Reyes", "noControl": "24415082650066", "grupo": "302"}, {"nombre": "Alina Ramirez Arias", "noControl": "24415082650090", "grupo": "302"}, {"nombre": "Brandon Axel Mendoza Jimenez", "noControl": "24415082650076", "grupo": "302"}, {"nombre": "Brisa Danae Salazar Hernandez", "noControl": "24415082650101", "grupo": "302"}, {"nombre": "Daniela Ayala Casiano", "noControl": "24415082650007", "grupo": "302"}, {"nombre": "Daysy Regina Gonzalez Hernandez", "noControl": "24415082650051", "grupo": "302"}, {"nombre": "Dylan Adrian Corangues Osorio", "noControl": "24415082650029", "grupo": "302"}, {"nombre": "Gael Gonzalez Almazan", "noControl": "24415082650047", "grupo": "302"}, {"nombre": "Guillermo Guadarrama Miranda", "noControl": "24415082650056", "grupo": "302"}, {"nombre": "Ivan Estrada Bahena", "noControl": "24415082650037", "grupo": "302"}, {"nombre": "Jaquelin Escobar Colin", "noControl": "24415082650033", "grupo": "302"}, {"nombre": "Javier Calderon Pe\u00f1aloza", "noControl": "24415082650012", "grupo": "302"}, {"nombre": "Joselin Gonzalez Pe\u00f1aloza", "noControl": "24415082650055", "grupo": "302"}, {"nombre": "Kevin Jose Frutis Estrada", "noControl": "24415082650040", "grupo": "302"}, {"nombre": "Kevin Pablo Estanislao Bernal", "noControl": "24415082650036", "grupo": "302"}, {"nombre": "Maria De Jesus Jaramillo Guadarrama", "noControl": "24415082650065", "grupo": "302"}, {"nombre": "Maria Ines Toledo Guadarrama", "noControl": "24415082650108", "grupo": "302"}, {"nombre": "Mariana Gonzalez Espinosa", "noControl": "24415082650049", "grupo": "302"}, {"nombre": "Pamela Castillo Sanchez", "noControl": "24415082650023", "grupo": "302"}, {"nombre": "Ulises Ramirez Castillo", "noControl": "24415082650091", "grupo": "302"}, {"nombre": "Vanessa Lizeth Velazquez Guerras", "noControl": "24415082650113", "grupo": "302"}, {"nombre": "Violeta Casimiro Carmona", "noControl": "24415082650021", "grupo": "302"}, {"nombre": "Zaira Lopez Vargas", "noControl": "24415082650072", "grupo": "302"}], "303": [{"nombre": "Alan Martinez Sanchez", "noControl": "24415082650074", "grupo": "303"}, {"nombre": "Alexander Reza Ochoa", "noControl": "24415082650097", "grupo": "303"}, {"nombre": "Alexander Noe Garcia Gomez", "noControl": "24415082650045", "grupo": "303"}, {"nombre": "Ana Victoria Frutis Caballero", "noControl": "24415082650043", "grupo": "303"}, {"nombre": "Angel Ponce Lopez", "noControl": "24415082650089", "grupo": "303"}, {"nombre": "Brayan Castillo Victor", "noControl": "24415082650025", "grupo": "303"}, {"nombre": "Citlalli Gonzalez Casiano", "noControl": "24415082650048", "grupo": "303"}, {"nombre": "Diana Hernandez Jimenez", "noControl": "24415082650064", "grupo": "303"}, {"nombre": "Emiliano Guadarrama Lozano", "noControl": "24415082650057", "grupo": "303"}, {"nombre": "Fatima Yamile Mu\u00f1oz Vera", "noControl": "24415082650078", "grupo": "303"}, {"nombre": "Ivan Castillo Loza", "noControl": "24415082650024", "grupo": "303"}, {"nombre": "Jose Alexander Avila Caballero", "noControl": "24415082650005", "grupo": "303"}, {"nombre": "Linda Paulina Lopez Osorio", "noControl": "24415082650070", "grupo": "303"}, {"nombre": "Lizbeth Avila Gonzalez", "noControl": "24415082650006", "grupo": "303"}, {"nombre": "Lucero Casimiro Perales", "noControl": "24415082650020", "grupo": "303"}, {"nombre": "Maria De Jesus Gutierrez Guadarrama", "noControl": "24415082650059", "grupo": "303"}, {"nombre": "Miguel Angel Frutis Gomora", "noControl": "24415082650041", "grupo": "303"}, {"nombre": "Oliver Garcia Becerril", "noControl": "24415082650044", "grupo": "303"}, {"nombre": "Ricardo Marin Mu\u00f1oz", "noControl": "24415082650073", "grupo": "303"}, {"nombre": "Sarai Aguilar Osorio", "noControl": "24415082650001", "grupo": "303"}, {"nombre": "Tadeo Ramses Filemon Guevara", "noControl": "24415082650039", "grupo": "303"}, {"nombre": "Wendy Janeth Lopez Flores", "noControl": "24415082650069", "grupo": "303"}], "501": [{"nombre": "Alan Arturo Casimiro Luis", "noControl": "23415082650007", "grupo": "501"}, {"nombre": "Alan Elouan Miranda Cardoso", "noControl": "23415082650037", "grupo": "501"}, {"nombre": "Alexander Pe\u00f1aloza Estrada", "noControl": "23415082650040", "grupo": "501"}, {"nombre": "Anali Josefina Hernandez Jaramillo", "noControl": "23415082650021", "grupo": "501"}, {"nombre": "Carlos Sanchez Osnaya", "noControl": "23415082650054", "grupo": "501"}, {"nombre": "Cesar Jaen Mu\u00f1oz Gutierrez", "noControl": "23415082650039", "grupo": "501"}, {"nombre": "Daniel Carbajal Garcia", "noControl": "23415082650051", "grupo": "501"}, {"nombre": "Daniel Salinas Araujo", "noControl": "23415082650052", "grupo": "501"}, {"nombre": "Diana Marina Estrada Lemus", "noControl": "23415082650011", "grupo": "501"}, {"nombre": "Elizabeth Decena Molina", "noControl": "23415082650009", "grupo": "501"}, {"nombre": "Gerardo Bernal Garcia", "noControl": "23415082650003", "grupo": "501"}, {"nombre": "Haziel Antonio Lozada Torres", "noControl": "23415082650031", "grupo": "501"}, {"nombre": "Hector Lopez Santana", "noControl": "23415082650030", "grupo": "501"}, {"nombre": "Jose Guadalupe Gonzalez Lopez", "noControl": "23415082650017", "grupo": "501"}, {"nombre": "Jose Maria Lopez Osorio", "noControl": "23415082650026", "grupo": "501"}, {"nombre": "Kenia Sherlyn Carmona Hernandez", "noControl": "23415082650004", "grupo": "501"}, {"nombre": "Leonardo Gutierrez Carmona", "noControl": "23415082240118", "grupo": "501"}, {"nombre": "Maria Jose Frutis Velazco", "noControl": "23415082240029", "grupo": "501"}, {"nombre": "Minerva Hernandez Estanislao", "noControl": "23415082650020", "grupo": "501"}, {"nombre": "Nallybet Sotelo Martinez", "noControl": "23415082650058", "grupo": "501"}, {"nombre": "Naomi Citlali Salinas Gutierrez", "noControl": "23415082650053", "grupo": "501"}, {"nombre": "Nicolas Delgado Guadarrama", "noControl": "23415082650010", "grupo": "501"}, {"nombre": "Priscila Anali Zepeda Estrada", "noControl": "23415082650062", "grupo": "501"}, {"nombre": "Yoselin Lopez Reyes", "noControl": "23415082650029", "grupo": "501"}], "502": [{"nombre": "Abril Janeth Estrada Sanchez", "noControl": "23415082650012", "grupo": "502"}, {"nombre": "Alexa Sotelo Estrada", "noControl": "23415082650057", "grupo": "502"}, {"nombre": "Ana Fernanda Rebollar Diaz", "noControl": "23415082650044", "grupo": "502"}, {"nombre": "Aymmar Garcia Frutis", "noControl": "23415082650015", "grupo": "502"}, {"nombre": "Citlalli Reyes Mejia", "noControl": "23415082650047", "grupo": "502"}, {"nombre": "Delia Martinez Jimenez", "noControl": "23415082650033", "grupo": "502"}, {"nombre": "Francisco Javier Lopez Ramirez", "noControl": "23415082650028", "grupo": "502"}, {"nombre": "Geraldine Millan Salinas", "noControl": "23415082650036", "grupo": "502"}, {"nombre": "Ian Rafael Cruz Luna", "noControl": "23415082650008", "grupo": "502"}, {"nombre": "Ivan Sanchez Osnaya", "noControl": "23415082650055", "grupo": "502"}, {"nombre": "Jose Angel Reyes Guadarrama", "noControl": "23415082650046", "grupo": "502"}, {"nombre": "Kevin Alexis Velazquez Carmona", "noControl": "23415082650059", "grupo": "502"}, {"nombre": "Kevin Demian Villanueva Urtado", "noControl": "23415082650061", "grupo": "502"}, {"nombre": "Leandro Reyna Garcia", "noControl": "23415082650050", "grupo": "502"}, {"nombre": "Leandro Vera Osnaya", "noControl": "23415082650060", "grupo": "502"}, {"nombre": "Marco Antonio Guadarrama Olivares", "noControl": "23415082650018", "grupo": "502"}, {"nombre": "Maria Marlen Sanchez Tavira", "noControl": "23415082650056", "grupo": "502"}, {"nombre": "Mauricio Martinez Marin", "noControl": "23415082650034", "grupo": "502"}, {"nombre": "Miguel Angel Espinoza Alvarado", "noControl": "23415082240026", "grupo": "502"}, {"nombre": "Miguel Angel Lopez Espinosa", "noControl": "23415082650025", "grupo": "502"}, {"nombre": "Oscar Reyes Rosas", "noControl": "23415082650048", "grupo": "502"}, {"nombre": "Rocio Abril Gutierrez Diaz", "noControl": "23415082650019", "grupo": "502"}, {"nombre": "Yazmin Rebollar Cacique", "noControl": "23415082650043", "grupo": "502"}, {"nombre": "Yuridia Briseida Carmona Luis", "noControl": "23415082650005", "grupo": "502"}]}}</script>
+<script>
+var _db = JSON.parse(document.getElementById('db-data').textContent);
+var ESTUDIANTES = _db.e;
+var GRUPOS      = _db.g;
+var POR_GRUPO   = _db.p;
+var historial     = JSON.parse(localStorage.getItem('asistencia_hist') || '{}');
+var asistenciaHoy = {};
+var grupoActivo   = null;
+var streamD = null, loopD = null, ultimoQR = '', tsQR = 0;
+var histDetalleKey = '';
+
+function saveHist(){ localStorage.setItem('asistencia_hist', JSON.stringify(historial)); }
+function fechaKey(d){ return d.toISOString().split('T')[0]; }
+function toast(msg){
+  var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); },2200);
+}
+
+var PAGES=['inicio','grupo','historial','hist-detalle','estadisticas','estudiantes','form-alumno'];
+var NAV_IDS=['inicio','historial','estadisticas','estudiantes'];
+
+function irA(pg){
+  PAGES.forEach(function(p){ document.getElementById('pg-'+p).classList.remove('active'); });
+  document.getElementById('pg-'+pg).classList.add('active');
+  NAV_IDS.forEach(function(n){ var el=document.getElementById('nav-'+n); if(el) el.classList.remove('active'); });
+  var nav=document.getElementById('nav-'+pg); if(nav) nav.classList.add('active');
+  if(pg!=='grupo' && streamD) detenerCamaraD();
+  if(pg==='historial')    renderHistorial();
+  if(pg==='estadisticas') renderEstadisticas();
+  if(pg==='estudiantes')  renderEstudiantes();
+  if(pg==='inicio')       renderInicio();
+}
+
+function renderInicio(){
+  var p=0,r=0,f=0;
+  Object.values(historial).forEach(function(s){ Object.values(s.registros).forEach(function(x){ if(x.estado==='P')p++; else if(x.estado==='R')r++; else if(x.estado==='F')f++; }); });
+  document.getElementById('stats-globales').innerHTML=
+    '<div class="stat-box"><div class="num" style="color:var(--verde)">'+p+'</div><div class="lbl">Presentes</div></div>'+
+    '<div class="stat-box"><div class="num" style="color:var(--amarillo)">'+r+'</div><div class="lbl">Retardos</div></div>'+
+    '<div class="stat-box"><div class="num" style="color:var(--rojo)">'+f+'</div><div class="lbl">Faltas</div></div>';
+  var hoy=fechaKey(new Date());
+  document.getElementById('lista-grupos').innerHTML=GRUPOS.map(function(g){
+    var al=POR_GRUPO[g]||[]; var sess=historial[g+'_'+hoy]; var reg=sess?Object.keys(sess.registros).length:0;
+    return '<div class="grupo-item" onclick="abrirGrupo(\''+g+'\')">'+
+      '<div><span class="grupo-badge">Grupo '+g+'</span>'+
+      '<div class="grupo-meta">'+al.length+' estudiantes &middot; '+(reg>0?reg+' registrados hoy':'Sin registro hoy')+'</div></div>'+
+      '<span style="color:var(--muted);font-size:18px">&#8250;</span></div>';
+  }).join('');
+}
+
+function abrirGrupo(g){
+  grupoActivo=g;
+  var hoy=new Date(); var key=g+'_'+fechaKey(hoy);
+  asistenciaHoy={};
+  if(historial[key]) Object.entries(historial[key].registros).forEach(function(e){ asistenciaHoy[e[0]]=e[1].estado; });
+  document.getElementById('grupo-titulo').textContent='Grupo '+g;
+  document.getElementById('grupo-fecha').textContent=hoy.toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  switchGrupoTab('qr'); irA('grupo'); renderListaAlumnos();
+}
+
+function switchGrupoTab(tab){
+  document.getElementById('sub-qr').style.display   =tab==='qr'   ?'block':'none';
+  document.getElementById('sub-lista').style.display=tab==='lista'?'block':'none';
+  document.getElementById('tab-qr-d').classList.toggle('active',tab==='qr');
+  document.getElementById('tab-list-d').classList.toggle('active',tab==='lista');
+  if(tab!=='qr' && streamD) detenerCamaraD();
+}
+
+function renderListaAlumnos(){
+  var al=POR_GRUPO[grupoActivo]||[]; var p=0,r=0,f=0;
+  al.forEach(function(a){ if(asistenciaHoy[a.noControl]==='P')p++; else if(asistenciaHoy[a.noControl]==='R')r++; else if(asistenciaHoy[a.noControl]==='F')f++; });
+  document.getElementById('resumen-grupo').textContent='P:'+p+'  R:'+r+'  F:'+f+'  Sin marcar:'+(al.length-p-r-f);
+  document.getElementById('lista-alumnos').innerHTML=al.map(function(a){
+    var e=asistenciaHoy[a.noControl]||'';
+    return '<div class="alumno-row">'+
+      '<div><div class="alumno-nombre">'+a.nombre+'</div><div class="alumno-ctrl">'+a.noControl+'</div></div>'+
+      '<div class="asis-btns">'+
+      '<button class="asis-btn '+(e==='P'?'P':'')+'" onclick="marcarAlumno(\''+a.noControl+'\',\'P\')">P</button>'+
+      '<button class="asis-btn '+(e==='R'?'R':'')+'" onclick="marcarAlumno(\''+a.noControl+'\',\'R\')">R</button>'+
+      '<button class="asis-btn '+(e==='F'?'F':'')+'" onclick="marcarAlumno(\''+a.noControl+'\',\'F\')">F</button>'+
+      '</div></div>';
+  }).join('');
+}
+
+function marcarAlumno(ctrl,estado){
+  if(asistenciaHoy[ctrl]===estado) delete asistenciaHoy[ctrl]; else asistenciaHoy[ctrl]=estado;
+  renderListaAlumnos();
+}
+function marcarTodos(estado){ (POR_GRUPO[grupoActivo]||[]).forEach(function(a){ asistenciaHoy[a.noControl]=estado; }); renderListaAlumnos(); }
+
+function guardarAsistencia(){
+  var hoy=new Date(); var key=grupoActivo+'_'+fechaKey(hoy); var regs={};
+  Object.entries(asistenciaHoy).forEach(function(e){
+    regs[e[0]]={estado:e[1],hora:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})};
+  });
+  historial[key]={grupo:grupoActivo,fecha:fechaKey(hoy),registros:regs};
+  saveHist(); toast('Asistencia guardada');
+}
+
+async function toggleCamaraD(){
+  if(streamD){ detenerCamaraD(); return; }
+  var btn=document.getElementById('btn-cam-d'); var est=document.getElementById('estado-d');
+  try{
+    var s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:640},height:{ideal:640}}});
+    streamD=s; var v=document.getElementById('video-d'); v.srcObject=s; await v.play();
+    btn.textContent='Detener camara'; btn.style.background='var(--rojo)';
+    est.textContent='Camara activa - apunta al QR'; est.className='ok';
+    iniciarScanD();
+  }catch(e){ est.textContent='Error: '+e.message; est.className='err'; }
+}
+
+function detenerCamaraD(){
+  if(streamD){ streamD.getTracks().forEach(function(t){ t.stop(); }); streamD=null; }
+  if(loopD){ cancelAnimationFrame(loopD); loopD=null; }
+  var v=document.getElementById('video-d'); if(v) v.srcObject=null;
+  var btn=document.getElementById('btn-cam-d'); if(btn){ btn.textContent='Iniciar camara'; btn.style.background=''; }
+  var est=document.getElementById('estado-d'); if(est){ est.textContent='Camara detenida'; est.className=''; }
+}
+
+function iniciarScanD(){
+  var video=document.getElementById('video-d'); var canvas=document.getElementById('canvas-d'); var ctx=canvas.getContext('2d');
+  function tick(){
+    if(!streamD) return;
+    if(video.readyState===video.HAVE_ENOUGH_DATA){
+      canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      var img=ctx.getImageData(0,0,canvas.width,canvas.height);
+      var code=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+      if(code){ var now=Date.now(); if(code.data!==ultimoQR||now-tsQR>3000){ ultimoQR=code.data; tsQR=now; procesarQRDocente(code.data); } }
+    }
+    loopD=requestAnimationFrame(tick);
+  }
+  loopD=requestAnimationFrame(tick);
+}
+
+function procesarQRDocente(codigo){
+  var alumno=ESTUDIANTES[codigo]; var div=document.getElementById('res-scan');
+  var hora=new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  div.style.display='block';
+  if(alumno && alumno.grupo===grupoActivo){
+    if(!asistenciaHoy[codigo]) asistenciaHoy[codigo]='P';
+    var est=asistenciaHoy[codigo];
+    var badge=est==='P'?'<span class="badge-p">Presente</span>':est==='R'?'<span class="badge-r">Retardo</span>':'<span class="badge-f">Falta</span>';
+    div.className='res-scan exito';
+    document.getElementById('rs-nombre').textContent=alumno.nombre;
+    document.getElementById('rs-grupo').textContent='Grupo '+alumno.grupo;
+    document.getElementById('rs-hora').textContent=hora;
+    document.getElementById('rs-estado-chip').innerHTML=badge;
+    document.getElementById('estado-d').textContent='OK - '+alumno.nombre;
+    document.getElementById('estado-d').className='ok';
+    renderListaAlumnos();
+  } else if(alumno){
+    div.className='res-scan error';
+    document.getElementById('rs-nombre').textContent=alumno.nombre;
+    document.getElementById('rs-grupo').textContent='Grupo '+alumno.grupo+' (diferente)';
+    document.getElementById('rs-hora').textContent=hora;
+    document.getElementById('rs-estado-chip').innerHTML='<span class="badge-f">Grupo distinto</span>';
+  } else {
+    div.className='res-scan error';
+    document.getElementById('rs-nombre').textContent='No encontrado: '+codigo;
+    document.getElementById('rs-grupo').textContent='-';
+    document.getElementById('rs-hora').textContent=hora;
+    document.getElementById('rs-estado-chip').innerHTML='<span class="badge-f">No registrado</span>';
+  }
+}
+
+function renderHistorial(){
+  var filtro=document.getElementById('filtro-grupo-hist').value;
+  var keys=Object.keys(historial).filter(function(k){ return !filtro||k.startsWith(filtro+'_'); });
+  keys.sort(function(a,b){ return b.localeCompare(a); });
+  if(!keys.length){ document.getElementById('hist-lista').innerHTML='<div class="empty">Sin registros guardados aun.</div>'; return; }
+  document.getElementById('hist-lista').innerHTML='<div class="card">'+keys.map(function(k){
+    var s=historial[k]; var regs=Object.values(s.registros);
+    var p=regs.filter(function(r){ return r.estado==='P'; }).length;
+    var r=regs.filter(function(r){ return r.estado==='R'; }).length;
+    var f=regs.filter(function(r){ return r.estado==='F'; }).length;
+    var parts=k.split('_');
+    return '<div class="hist-item" onclick="abrirHistDetalle(\''+k+'\')">'+
+      '<div><div class="hist-fecha">Grupo '+parts[0]+' &mdash; '+parts[1]+'</div><div class="hist-meta">'+regs.length+' registros</div></div>'+
+      '<div class="hist-chips"><span class="chip chip-p">'+p+'P</span><span class="chip chip-r">'+r+'R</span><span class="chip chip-f">'+f+'F</span></div></div>';
+  }).join('')+'</div>';
+}
+
+function abrirHistDetalle(key){
+  histDetalleKey=key; var s=historial[key]; var parts=key.split('_'); var g=parts[0]; var fecha=parts[1];
+  document.getElementById('hist-det-titulo').textContent='Grupo '+g;
+  document.getElementById('hist-det-sub').textContent=fecha;
+  var regs=Object.values(s.registros);
+  var p=regs.filter(function(r){ return r.estado==='P'; }).length;
+  var r=regs.filter(function(r){ return r.estado==='R'; }).length;
+  var f=regs.filter(function(r){ return r.estado==='F'; }).length;
+  document.getElementById('hist-det-stats').innerHTML=
+    '<div class="stat-box"><div class="num" style="color:var(--verde)">'+p+'</div><div class="lbl">Presentes</div></div>'+
+    '<div class="stat-box"><div class="num" style="color:var(--amarillo)">'+r+'</div><div class="lbl">Retardos</div></div>'+
+    '<div class="stat-box"><div class="num" style="color:var(--rojo)">'+f+'</div><div class="lbl">Faltas</div></div>';
+  var al=POR_GRUPO[g]||[];
+  document.getElementById('hist-det-lista').innerHTML=al.map(function(a){
+    var reg=s.registros[a.noControl];
+    var bc=!reg?'badge-n':reg.estado==='P'?'badge-p':reg.estado==='R'?'badge-r':'badge-f';
+    var bt=!reg?'Sin reg.':reg.estado==='P'?'Presente':reg.estado==='R'?'Retardo':'Falta';
+    return '<div class="alumno-row">'+
+      '<div><div class="alumno-nombre">'+a.nombre+'</div><div class="alumno-ctrl">'+a.noControl+'</div></div>'+
+      '<div style="text-align:right"><span class="'+bc+'">'+bt+'</span>'+
+      (reg?'<div style="font-size:10px;color:var(--muted);margin-top:3px">'+reg.hora+'</div>':'')+'</div></div>';
+  }).join('');
+  irA('hist-detalle');
+}
+
+function renderEstadisticas(){
+  var filtro=document.getElementById('filtro-grupo-est').value;
+  var grupos=filtro?[filtro]:GRUPOS; var acum={};
+  Object.entries(historial).forEach(function(entry){
+    var key=entry[0]; var s=entry[1]; var g=key.split('_')[0];
+    if(!grupos.includes(g)) return;
+    Object.entries(s.registros).forEach(function(re){ var ctrl=re[0]; var r=re[1];
+      if(!acum[ctrl]) acum[ctrl]={P:0,R:0,F:0,total:0};
+      acum[ctrl][r.estado]++; acum[ctrl].total++;
+    });
+  });
+  if(!Object.keys(acum).length){ document.getElementById('est-contenido').innerHTML='<div class="empty">Sin datos aun.</div>'; return; }
+  var lista=[];
+  grupos.forEach(function(g){ (POR_GRUPO[g]||[]).forEach(function(a){
+    var d=acum[a.noControl]||{P:0,R:0,F:0,total:0}; var total=d.total||1;
+    lista.push({nombre:a.nombre,P:d.P,R:d.R,F:d.F,pct:Math.round((d.P+d.R*0.5)/total*100)});
+  }); });
+  lista.sort(function(a,b){ return a.pct-b.pct; });
+  document.getElementById('est-contenido').innerHTML='<div class="card">'+lista.map(function(a){
+    var cls=a.pct>=80?'':a.pct>=60?'warn':'danger';
+    var col=a.pct>=80?'var(--verde)':a.pct>=60?'var(--amarillo)':'var(--rojo)';
+    return '<div class="est-row">'+
+      '<div style="flex:1"><div style="font-size:13px;font-weight:700">'+a.nombre+'</div>'+
+      '<div style="font-size:10px;color:var(--muted)">P:'+a.P+' R:'+a.R+' F:'+a.F+'</div></div>'+
+      '<div class="pct-bar"><div class="pct-fill '+cls+'" style="width:'+a.pct+'%"></div></div>'+
+      '<div class="pct-num" style="color:'+col+'">'+a.pct+'%</div></div>';
+  }).join('')+'</div>';
+}
+
+function renderEstudiantes(){
+  var q=(document.getElementById('buscar-alumno').value||'').toLowerCase();
+  var lista=Object.values(ESTUDIANTES).filter(function(a){ return a.nombre.toLowerCase().includes(q)||a.noControl.includes(q); });
+  document.getElementById('lista-est-admin').innerHTML=lista.length?lista.map(function(a){
+    return '<div class="alumno-row" style="cursor:pointer" onclick="abrirFormAlumno(\''+a.noControl+'\')">'+
+      '<div><div class="alumno-nombre">'+a.nombre+'</div><div class="alumno-ctrl">Grupo '+a.grupo+' &middot; '+a.noControl+'</div></div>'+
+      '<span style="color:var(--muted);font-size:18px">&#8250;</span></div>';
+  }).join(''):'<div class="empty">Sin resultados.</div>';
+}
+
+function abrirFormAlumno(ctrl){
+  var a=ctrl?ESTUDIANTES[ctrl]:null;
+  document.getElementById('form-titulo').textContent=a?'Editar estudiante':'Nuevo estudiante';
+  var parts=a?a.nombre.split(' '):[];
+  document.getElementById('f-nombre').value=parts[0]||'';
+  document.getElementById('f-ap').value=parts[1]||'';
+  document.getElementById('f-am').value=parts.slice(2).join(' ')||'';
+  document.getElementById('f-ctrl').value=a?a.noControl:'';
+  document.getElementById('f-ctrl').readOnly=!!a;
+  document.getElementById('f-id').value=a?a.noControl:'';
+  document.getElementById('btn-eliminar').style.display=a?'block':'none';
+  document.getElementById('f-grupo').innerHTML=GRUPOS.map(function(g){
+    return '<option value="'+g+'"'+(a&&a.grupo===g?' selected':'')+'>'+g+'</option>';
+  }).join('');
+  irA('form-alumno');
+}
+
+function guardarAlumno(){
+  var nombre=document.getElementById('f-nombre').value.trim();
+  var ap=document.getElementById('f-ap').value.trim();
+  var am=document.getElementById('f-am').value.trim();
+  var ctrl=document.getElementById('f-ctrl').value.trim();
+  var grupo=document.getElementById('f-grupo').value;
+  if(!nombre||!ap||!ctrl){ toast('Completa los campos obligatorios'); return; }
+  var nc=[nombre,ap,am].filter(Boolean).join(' ');
+  var idPrev=document.getElementById('f-id').value;
+  if(idPrev&&idPrev!==ctrl){ delete ESTUDIANTES[idPrev]; if(POR_GRUPO[grupo]) POR_GRUPO[grupo]=POR_GRUPO[grupo].filter(function(a){ return a.noControl!==idPrev; }); }
+  ESTUDIANTES[ctrl]={nombre:nc,noControl:ctrl,grupo:grupo};
+  if(!POR_GRUPO[grupo]) POR_GRUPO[grupo]=[];
+  var idx=POR_GRUPO[grupo].findIndex(function(a){ return a.noControl===ctrl; });
+  if(idx>=0) POR_GRUPO[grupo][idx]=ESTUDIANTES[ctrl]; else POR_GRUPO[grupo].push(ESTUDIANTES[ctrl]);
+  toast('Estudiante guardado'); irA('estudiantes');
+}
+
+function eliminarAlumno(){
+  var ctrl=document.getElementById('f-id').value;
+  if(!confirm('Eliminar este estudiante?')) return;
+  var grupo=ESTUDIANTES[ctrl]?ESTUDIANTES[ctrl].grupo:null;
+  delete ESTUDIANTES[ctrl];
+  if(grupo) POR_GRUPO[grupo]=POR_GRUPO[grupo].filter(function(a){ return a.noControl!==ctrl; });
+  toast('Estudiante eliminado'); irA('estudiantes');
+}
+
+function exportarExcel(){
+  var hoy=fechaKey(new Date()); var key=grupoActivo+'_'+hoy;
+  var al=POR_GRUPO[grupoActivo]||[]; var csv='Nombre,No. Control,Grupo,Estado,Hora\n';
+  al.forEach(function(a){
+    var r=asistenciaHoy[a.noControl];
+    var estado=r==='P'?'Presente':r==='R'?'Retardo':r==='F'?'Falta':'Sin registro';
+    var hora=(historial[key]&&historial[key].registros[a.noControl])?historial[key].registros[a.noControl].hora:'';
+    csv+='"'+a.nombre+'","'+a.noControl+'","'+a.grupo+'","'+estado+'","'+hora+'"\n';
+  });
+  descargarCSV(csv,'Asistencia_Grupo'+grupoActivo+'_'+hoy+'.csv');
+}
+
+function exportarExcelHistorial(){
+  var s=historial[histDetalleKey]; if(!s) return;
+  var g=histDetalleKey.split('_')[0]; var al=POR_GRUPO[g]||[];
+  var csv='Nombre,No. Control,Grupo,Estado,Hora\n';
+  al.forEach(function(a){
+    var r=s.registros[a.noControl];
+    var estado=!r?'Sin registro':r.estado==='P'?'Presente':r.estado==='R'?'Retardo':'Falta';
+    csv+='"'+a.nombre+'","'+a.noControl+'","'+g+'","'+estado+'","'+(r?r.hora:'')+'"\n';
+  });
+  descargarCSV(csv,'Asistencia_Grupo'+g+'_'+s.fecha+'.csv');
+}
+
+function descargarCSV(csv,nombre){
+  var blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  var url=URL.createObjectURL(blob); var a=document.createElement('a');
+  a.href=url; a.download=nombre; a.click(); URL.revokeObjectURL(url);
+  toast('Exportado: '+nombre);
+}
+
+function init(){
+  ['filtro-grupo-hist','filtro-grupo-est'].forEach(function(id){
+    var sel=document.getElementById(id);
+    GRUPOS.forEach(function(g){ var opt=document.createElement('option'); opt.value=g; opt.textContent='Grupo '+g; sel.appendChild(opt); });
+  });
+  renderInicio();
+}
+init();
+</script>
+</body>
+</html>
